@@ -159,6 +159,12 @@ function eloText() {
   return e.gewertet ? `Elo ${e.elo} (${vorzeichen(e.delta)})` : `Nicht gewertet: ${e.grund}`;
 }
 
+/**
+ * Online meldet der Gegner seine Elo-Zahl selbst; ChessPoint kann sie nicht überprüfen.
+ * Damit eine erfundene Zahl nicht beliebig viele Punkte bringt, zählt der Unterschied höchstens mit 400.
+ */
+const begrenzeGegnerElo = (eigene, gegner) => Math.min(eigene + 400, Math.max(eigene - 400, gegner));
+
 /** Verbucht das Ergebnis der beendeten Partie im Profil (einmal pro Partie). */
 function registriereErgebnis() {
   if (S.registriert || !S.ende) return;
@@ -171,7 +177,7 @@ function registriereErgebnis() {
   S.ergebnisElo = Konten.partieEintragen(konto.id, {
     modus: S.modus,
     gegner: computer ? `Computer (${STUFEN[S.stufe]})` : S.gegner ? S.gegner.name : "Freund",
-    gegnerElo: computer ? COMPUTER_ELO[S.stufe] : S.gegner ? S.gegner.elo : START_ELO,
+    gegnerElo: computer ? COMPUTER_ELO[S.stufe] : begrenzeGegnerElo(konto.elo, S.gegner ? S.gegner.elo : START_ELO),
     farbe: S.ich,
     punkte: !S.ende.gewinner ? 0.5 : S.ende.gewinner === S.ich ? 1 : 0,
     gewertet: w.aktiv,
@@ -1199,6 +1205,9 @@ async function netDaten(m) {
       break;
     }
     case "profil": {
+      // Das Profil des Gegners wird eingefroren, sobald die Partie läuft: Er kann seine gemeldete
+      // Elo-Zahl nicht mitten in der Partie ändern. Neue Werte gelten erst für die nächste Partie.
+      if (S.gegner && S.zuege.length > 0 && !S.ende) break;
       const name = String(m.name ?? "").replace(/[\u0000-\u001f\u007f<>]/g, "").trim().slice(0, 20) || "Freund";
       const elo = Number.isFinite(m.elo) ? Math.min(4000, Math.max(100, Math.round(m.elo))) : START_ELO;
       S.gegner = { name, elo, konto: m.konto === true };
@@ -1419,3 +1428,6 @@ function init() {
 }
 
 init();
+
+// Nur für automatische Tests: erlaubt, Netzwerknachrichten nachzustellen.
+export { S as _zustand, netDaten as _netDaten };

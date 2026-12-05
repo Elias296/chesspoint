@@ -367,7 +367,8 @@ function eloInfo() {
       "Gewinnst du gegen einen stärkeren Gegner, bekommst du viele Punkte, gegen einen schwächeren nur wenige. " +
       "Verlierst du, sinkt die Zahl entsprechend.\n\n" +
       `Gewertet werden Partien gegen den Computer (Leicht ca. ${COMPUTER_ELO.leicht}, Mittel ca. ${COMPUTER_ELO.mittel}, Schwer ca. ${COMPUTER_ELO.schwer}) ` +
-      "und Online-Partien gegen Freunde, die ebenfalls ein Konto haben. Nicht gewertet werden Partien zu zweit am Gerät " +
+      "und Online-Partien gegen Freunde, die ebenfalls ein Konto haben. Online meldet jeder seine Zahl selbst; ChessPoint kann sie nicht " +
+      "überprüfen, deshalb zählt der Unterschied höchstens mit 400 Punkten. Nicht gewertet werden Partien zu zweit am Gerät " +
       "und Partien, in denen du einen Zug zurückgenommen hast. Wer eine laufende gewertete Partie beendet, verliert sie.\n\n" +
       `Die ersten ${VORLAEUFIG_BIS} Partien gelten als vorläufig und bewegen die Zahl stärker. ` +
       "Konto und Werte liegen nur in diesem Browser – sichere dein Profil als Datei, wenn du es auf ein anderes Gerät mitnehmen willst.",

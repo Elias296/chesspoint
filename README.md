@@ -30,6 +30,8 @@ Schach im Browser – sofort spielbar, ohne Anmeldung, komplett auf Deutsch.
 - Die Computerstufen zählen als **Leicht ≈ 600, Mittel ≈ 1200, Schwer ≈ 1800**. Gemessen wurden nur die Abstände im Selbstspiel
   (jede Stufe schlug die darunter liegende klar); der absolute Wert ist eine Schätzung.
 - Zu jedem Konto werden Statistik, Elo-Verlauf und die letzten 150 Partien gespeichert; gespeicherte Partien lassen sich im Brett durchblättern.
+- Online meldet jeder Spieler seine Elo-Zahl selbst und ChessPoint kann sie nicht prüfen. Darum wird das Gegnerprofil beim ersten Zug
+  eingefroren und der Elo-Unterschied zählt höchstens mit 400 Punkten.
 - Ehrlich gesagt: Weil alles lokal liegt, kann jeder seine eigene Zahl ändern. Die Elo-Zahl ist ein Spaß-Wert, kein beglaubigtes Ranking.
   Echte, geräteübergreifende Konten bräuchten einen Server (z. B. Supabase).
 
