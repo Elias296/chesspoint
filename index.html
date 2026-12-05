@@ -1,30 +1,128 @@
 <!doctype html>
-<html lang="de">
+<html lang="de" data-ansicht="home">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>ChessPoint – Schach spielen, kostenlos und ohne Anmeldung</title>
-  <meta name="description" content="ChessPoint: Spiele sofort Schach – gegen den Computer, zu zweit an einem Gerät oder online mit einem Freund per Einladungslink. Ohne Registrierung.">
+  <meta name="description" content="ChessPoint: Spiele sofort Schach – gegen den Computer, zu zweit an einem Gerät oder online mit einem Freund per Einladungslink. Mit Elo-Zahl und Konto, wenn du magst.">
   <meta name="theme-color" content="#11151a">
   <meta property="og:title" content="ChessPoint – Schach spielen">
-  <meta property="og:description" content="Sofort Schach spielen: gegen den Computer, zu zweit oder per Link mit Freunden. Ohne Konto.">
+  <meta property="og:description" content="Sofort Schach spielen: gegen den Computer, zu zweit oder per Link mit Freunden. Mit Elo.">
   <meta property="og:type" content="website">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
   <header class="kopf">
-    <a class="logo" href="./" aria-label="ChessPoint – Startseite">
+    <a class="kopf-start" href="#/" aria-label="Zur Startseite">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span>Start</span>
+    </a>
+    <a class="logo" href="#/" aria-label="ChessPoint – Startseite">
       <img src="favicon.svg" width="30" height="30" alt="">
       <span>ChessPoint</span>
     </a>
     <p class="kopf-text">Schach – sofort spielen, ohne Anmeldung</p>
+    <button type="button" class="konto-chip" id="kontoChip" aria-haspopup="dialog">
+      <span class="avatar" id="chipAvatar" aria-hidden="true">?</span>
+      <span class="chip-text">
+        <span class="chip-name" id="chipName">Anmelden</span>
+        <span class="chip-elo" id="chipElo"></span>
+      </span>
+    </button>
   </header>
 
   <noscript>
     <p class="noscript">ChessPoint braucht JavaScript. Bitte aktiviere es in deinem Browser.</p>
   </noscript>
 
+  <!-- ======================= STARTSEITE ======================= -->
+  <main class="home" id="viewHome">
+    <section class="hero">
+      <div class="hero-text">
+        <p class="ueber">Kostenlos · ohne Anmeldung</p>
+        <h1>Schach spielen. <span>Sofort.</span></h1>
+        <p class="hero-sub">Gegen den Computer, zu zweit an einem Gerät oder per Link mit Freunden. Mit einem Konto sammelst du Elo-Punkte und behältst deine Partien.</p>
+        <div class="hero-knoepfe">
+          <button type="button" class="knopf gross primaer" id="heroStart">Sofort spielen</button>
+          <button type="button" class="knopf gross" id="heroFortsetzen" hidden>Partie fortsetzen</button>
+        </div>
+        <p class="hero-hinweis" id="heroHinweis"></p>
+      </div>
+      <div class="hero-brett" id="heroBrett" aria-hidden="true"></div>
+    </section>
+
+    <section class="modi" aria-label="Spielmodus wählen">
+      <article class="karte modus">
+        <div class="modus-kopf">
+          <span class="modus-icon f-wn" aria-hidden="true"></span>
+          <div>
+            <h2>Gegen den Computer</h2>
+            <p>Drei Stufen, von entspannt bis knifflig. Zählt für deine Elo-Zahl.</p>
+          </div>
+        </div>
+        <div class="gruppe">
+          <span class="label">Schwierigkeit</span>
+          <div class="segment" role="radiogroup" aria-label="Schwierigkeit" data-name="stufe">
+            <button type="button" role="radio" data-wert="leicht">Leicht</button>
+            <button type="button" role="radio" data-wert="mittel">Mittel</button>
+            <button type="button" role="radio" data-wert="schwer">Schwer</button>
+          </div>
+        </div>
+        <div class="gruppe">
+          <span class="label">Du spielst</span>
+          <div class="segment" role="radiogroup" aria-label="Deine Farbe" data-name="farbe">
+            <button type="button" role="radio" data-wert="w">Weiß</button>
+            <button type="button" role="radio" data-wert="b">Schwarz</button>
+            <button type="button" role="radio" data-wert="z">Zufall</button>
+          </div>
+        </div>
+        <button type="button" class="knopf primaer modus-start" data-start="computer">Spielen</button>
+      </article>
+
+      <article class="karte modus">
+        <div class="modus-kopf">
+          <span class="modus-icon f-bb" aria-hidden="true"></span>
+          <div>
+            <h2>Zu zweit am Gerät</h2>
+            <p>Zwei Spieler ziehen abwechselnd auf demselben Brett. Weiß beginnt.</p>
+          </div>
+        </div>
+        <label class="schalter">
+          <input type="checkbox" data-schalter="autoDrehen">
+          <span>Brett nach jedem Zug drehen</span>
+        </label>
+        <button type="button" class="knopf primaer modus-start" data-start="zwei">Spielen</button>
+      </article>
+
+      <article class="karte modus">
+        <div class="modus-kopf">
+          <span class="modus-icon f-wr" aria-hidden="true"></span>
+          <div>
+            <h2>Mit Freund per Link</h2>
+            <p>Link verschicken, loslegen. Zählt für Elo, wenn ihr beide ein Konto habt.</p>
+          </div>
+        </div>
+        <div class="gruppe">
+          <span class="label">Du spielst</span>
+          <div class="segment" role="radiogroup" aria-label="Deine Farbe online" data-name="onlineFarbe">
+            <button type="button" role="radio" data-wert="w">Weiß</button>
+            <button type="button" role="radio" data-wert="b">Schwarz</button>
+            <button type="button" role="radio" data-wert="z">Zufall</button>
+          </div>
+        </div>
+        <button type="button" class="knopf primaer modus-start" data-start="online">Einladungslink erstellen</button>
+      </article>
+    </section>
+
+    <aside class="profil" aria-label="Profil">
+      <section class="karte" id="profilKarte"></section>
+      <section class="karte" id="ranglisteKarte" hidden></section>
+    </aside>
+  </main>
+
+  <!-- ======================= SPIEL ======================= -->
+  <div id="viewSpiel">
   <main class="app" id="app">
     <!-- Status: wer ist am Zug, Schach, Ergebnis -->
     <section class="status" id="status" aria-live="polite" aria-atomic="true">
@@ -130,9 +228,9 @@
         </div>
 
         <div class="optionen" data-fuer="zwei" hidden>
-          <p class="hinweis">Zwei Spieler ziehen abwechselnd auf diesem Gerät. Weiß beginnt.</p>
+          <p class="hinweis">Zwei Spieler ziehen abwechselnd auf diesem Gerät. Weiß beginnt. Diese Partien zählen nicht für Elo.</p>
           <label class="schalter">
-            <input type="checkbox" id="autoDrehen">
+            <input type="checkbox" data-schalter="autoDrehen">
             <span>Brett nach jedem Zug drehen</span>
           </label>
         </div>
@@ -146,7 +244,7 @@
               <button type="button" role="radio" data-wert="z">Zufall</button>
             </div>
           </div>
-          <p class="hinweis" id="onlineHinweis">Erstelle einen Link und schicke ihn deinem Freund. Kein Konto nötig – die Seite muss bei dir geöffnet bleiben, bis er beitritt.</p>
+          <p class="hinweis" id="onlineHinweis">Erstelle einen Link und schicke ihn deinem Freund. Die Seite muss bei dir geöffnet bleiben, bis er beitritt.</p>
           <div class="einladung" id="einladung" hidden>
             <label class="label" for="einladungLink">Einladungslink</label>
             <div class="link-zeile">
@@ -161,6 +259,7 @@
       </section>
     </div>
   </main>
+  </div>
 
   <footer class="fuss">
     <span>ChessPoint</span>
@@ -174,13 +273,64 @@
     <a href="https://github.com/Elias296/chesspoint" rel="noopener">Quellcode</a>
   </footer>
 
+  <!-- Allgemeiner Dialog (Fragen, Ergebnis) -->
   <dialog id="dialog" aria-labelledby="dlgTitel">
     <form method="dialog" id="dlgForm">
       <div class="ergebnis" id="dlgErgebnis" hidden></div>
       <h2 id="dlgTitel"></h2>
       <p id="dlgText"></p>
+      <p class="zusatz" id="dlgZusatz" hidden></p>
       <div class="dlg-knoepfe" id="dlgKnoepfe"></div>
     </form>
+  </dialog>
+
+  <!-- Konto: anmelden / erstellen -->
+  <dialog id="kontoDialog" aria-labelledby="kontoTitel">
+    <form id="kontoForm" novalidate>
+      <h2 id="kontoTitel">Konto</h2>
+      <div class="tabs" role="tablist" aria-label="Konto">
+        <button type="button" role="tab" data-pane="anmelden" aria-selected="true">Anmelden</button>
+        <button type="button" role="tab" data-pane="erstellen" aria-selected="false">Konto erstellen</button>
+      </div>
+
+      <div class="pane" data-pane-inhalt="anmelden">
+        <p class="hinweis" id="kontoLeer">In diesem Browser gibt es noch kein Konto. Erstelle eines – das dauert zehn Sekunden.</p>
+        <div class="konto-liste" id="kontoListe" role="radiogroup" aria-label="Konto auswählen"></div>
+        <label class="eingabe" id="pwZeileA" hidden>
+          <span>Passwort</span>
+          <input type="password" id="pwAnmelden" autocomplete="current-password">
+        </label>
+        <label class="textknopf datei-knopf">
+          Profil aus Sicherungsdatei wiederherstellen
+          <input type="file" id="importDatei" accept="application/json,.json" hidden>
+        </label>
+      </div>
+
+      <div class="pane" data-pane-inhalt="erstellen" hidden>
+        <label class="eingabe">
+          <span>Name</span>
+          <input type="text" id="neuName" maxlength="20" autocomplete="nickname" spellcheck="false">
+        </label>
+        <label class="eingabe">
+          <span>Passwort <small>(optional)</small></span>
+          <input type="password" id="neuPw" autocomplete="new-password">
+        </label>
+        <p class="hinweis">Dein Konto liegt nur in diesem Browser – ohne Server und ohne E-Mail. Das Passwort sperrt dein Profil auf diesem Gerät. Über „Profil sichern“ kannst du es als Datei mitnehmen.</p>
+      </div>
+
+      <p class="formfehler" id="kontoFehler" role="alert" hidden></p>
+      <div class="dlg-knoepfe">
+        <button type="submit" class="knopf primaer" id="kontoOk">Anmelden</button>
+        <button type="button" class="knopf" id="kontoAbbruch">Abbrechen</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Alle Partien -->
+  <dialog id="partienDialog" aria-labelledby="partienTitel">
+    <h2 id="partienTitel">Meine Partien</h2>
+    <ul class="partien-liste" id="partienListe"></ul>
+    <div class="dlg-knoepfe"><button type="button" class="knopf" id="partienZu">Schließen</button></div>
   </dialog>
 
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>

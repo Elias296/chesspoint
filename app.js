@@ -2,6 +2,10 @@
 // Die Schachregeln stammen komplett aus der Bibliothek chess.js (vendor/chess.js).
 import { Chess } from "./vendor/chess.js";
 import { Online, onlineVerfuegbar, fehlerText } from "./online.js";
+import { toast, frage, schliesseDialog, dialogOffen } from "./dialog.js";
+import { Konten } from "./konten.js";
+import { COMPUTER_ELO, START_ELO } from "./elo.js";
+import { initHome, zeichneHome, zeichneKopf, heroStart, heroStopp } from "./home.js";
 
 /* ------------------------------------------------------------------ Helfer */
 const $ = (sel, wurzel = document) => wurzel.querySelector(sel);
@@ -41,6 +45,12 @@ const S = {
   workerDefekt: false,
   animation: null,
   online: { zustand: "aus", rolle: null, link: null, fehler: "" },
+  kontoId: null, // Konto, mit dem die Partie gestartet wurde (null = Gast)
+  gegner: null, // Online: { name, elo, konto } des Freundes
+  registriert: false, // Ergebnis dieser Partie wurde schon verbucht
+  zurueckGenutzt: false, // in dieser Partie wurde ein Zug zurückgenommen
+  ergebnisElo: null, // Verlaufseintrag der beendeten Partie (für Anzeige)
+  archiv: null, // { eintrag, name } beim Ansehen gespeicherter Partien
 };
 
 // Formular-Einstellungen (werden im Browser gemerkt)
@@ -52,54 +62,6 @@ if (!["computer", "zwei", "online"].includes(F.modus)) F.modus = "computer";
 const speichereF = () => {
   try { localStorage.setItem(SPEICHER, JSON.stringify(F)); } catch (_) { /* egal */ }
 };
-
-/* ----------------------------------------------------------- Meldungen */
-let toastTimer = null;
-function toast(text, ms = 3800) {
-  const el = $("#toast");
-  el.textContent = text;
-  el.hidden = false;
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => (el.hidden = true), ms);
-}
-
-const dlg = $("#dialog");
-let dlgAufloesen = null;
-
-function schliesseDialog(wert = null) {
-  const fertig = dlgAufloesen;
-  dlgAufloesen = null;
-  if (dlg.open) dlg.close();
-  if (fertig) fertig(wert);
-}
-
-/** Zeigt einen Dialog und liefert den Wert des gedrückten Knopfs (oder null). */
-function frage({ titel, text = "", ergebnis = "", knoepfe }) {
-  if (dlgAufloesen) schliesseDialog(null);
-  $("#dlgTitel").textContent = titel;
-  $("#dlgText").textContent = text;
-  const erg = $("#dlgErgebnis");
-  erg.textContent = ergebnis;
-  erg.hidden = !ergebnis;
-  const box = $("#dlgKnoepfe");
-  box.replaceChildren();
-  for (const k of knoepfe) {
-    const b = document.createElement("button");
-    b.type = "button";
-    b.className = "knopf" + (k.primaer ? " primaer" : "");
-    b.textContent = k.text;
-    b.addEventListener("click", () => schliesseDialog(k.wert));
-    box.append(b);
-  }
-  return new Promise((aufloesen) => {
-    dlgAufloesen = aufloesen;
-    dlg.showModal();
-  });
-}
-dlg.addEventListener("cancel", (e) => {
-  e.preventDefault();
-  schliesseDialog(null);
-});
 
 /* ------------------------------------------------------------ Stellung */
 function aktuellerIndex() {
@@ -116,7 +78,7 @@ function stellung() {
 
 /** Welche Farbe darf der Mensch an diesem Gerät gerade ziehen? (null = niemand) */
 function darfZiehen() {
-  if (!istLive() || S.ende || S.denkt) return null;
+  if (S.modus === "archiv" || !istLive() || S.ende || S.denkt) return null;
   if (S.modus === "online") {
     if (S.online.zustand !== "verbunden") return null;
     return S.game.turn() === S.ich ? S.ich : null;
@@ -172,6 +134,55 @@ function ergebnisInfo(e) {
   }
 }
 
+const vorzeichen = (n) => (n > 0 ? `+${n}` : String(n));
+const datumText = (t) => new Date(t).toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric" });
+
+/** Wird die laufende Partie für Elo gewertet? */
+function wertung() {
+  if (S.modus === "zwei" || S.modus === "archiv") return { aktiv: false, grund: "Partien zu zweit an einem Gerät zählen nicht." };
+  const konto = S.kontoId ? Konten.get(S.kontoId) : null;
+  if (!konto) return { aktiv: false, gast: true, grund: "Du spielst als Gast." };
+  if (S.modus === "computer") {
+    return S.zurueckGenutzt ? { aktiv: false, grund: "Du hast einen Zug zurückgenommen." } : { aktiv: true };
+  }
+  if (!S.gegner) return { aktiv: false, grund: "Das Profil deines Freundes ist unbekannt." };
+  if (!S.gegner.konto) return { aktiv: false, grund: "Dein Freund spielt ohne Konto." };
+  return { aktiv: true };
+}
+
+/** Elo-Zeile für Ergebnisdialog und Status. */
+function eloText() {
+  if (S.modus === "zwei" || S.modus === "archiv") return "";
+  if (!S.kontoId) return "Melde dich an, um Elo-Punkte zu sammeln.";
+  const e = S.ergebnisElo;
+  if (!e) return "";
+  return e.gewertet ? `Elo ${e.elo} (${vorzeichen(e.delta)})` : `Nicht gewertet: ${e.grund}`;
+}
+
+/** Verbucht das Ergebnis der beendeten Partie im Profil (einmal pro Partie). */
+function registriereErgebnis() {
+  if (S.registriert || !S.ende) return;
+  S.registriert = true;
+  if (S.modus !== "computer" && S.modus !== "online") return;
+  const konto = S.kontoId ? Konten.get(S.kontoId) : null;
+  if (!konto) return;
+  const w = wertung();
+  const computer = S.modus === "computer";
+  S.ergebnisElo = Konten.partieEintragen(konto.id, {
+    modus: S.modus,
+    gegner: computer ? `Computer (${STUFEN[S.stufe]})` : S.gegner ? S.gegner.name : "Freund",
+    gegnerElo: computer ? COMPUTER_ELO[S.stufe] : S.gegner ? S.gegner.elo : START_ELO,
+    farbe: S.ich,
+    punkte: !S.ende.gewinner ? 0.5 : S.ende.gewinner === S.ich ? 1 : 0,
+    gewertet: w.aktiv,
+    grund: w.aktiv ? "" : w.grund,
+    typ: S.ende.typ,
+    stufe: computer ? S.stufe : "",
+    san: S.zuege.map((z) => z.san),
+  });
+  if (S.modus === "online") sendeProfil();
+}
+
 function setzeEnde(ende) {
   if (S.ende) return;
   abbrechenComputer();
@@ -179,6 +190,7 @@ function setzeEnde(ende) {
   S.ende = ende;
   S.wahl = null;
   S.ziele = [];
+  registriereErgebnis();
   alles();
   zeigeEndeDialog();
 }
@@ -194,6 +206,7 @@ async function zeigeEndeDialog() {
     titel: info.titel,
     text: info.text,
     ergebnis: info.punkte,
+    zusatz: eloText(),
     knoepfe: [
       { text: online ? "Revanche anfragen" : "Neue Partie", primaer: true, wert: "neu" },
       { text: "Brett ansehen", wert: "zu" },
@@ -221,22 +234,39 @@ function neuePartie(cfg) {
   if (cfg.stufe) S.stufe = cfg.stufe;
   S.autoDrehen = !!cfg.autoDrehen;
   S.drehung = cfg.modus === "zwei" ? "w" : S.ich;
+  S.kontoId = Konten.aktuell()?.id ?? null;
+  S.registriert = false;
+  S.zurueckGenutzt = false;
+  S.ergebnisElo = null;
+  S.archiv = null;
   alles();
+  if (cfg.zeigen !== false) zeigeAnsicht("spiel");
   if (S.modus === "computer") starteComputer();
 }
 
 async function bestaetigeLaufende() {
-  const laeuft = S.zuege.length > 0 && !S.ende;
+  const laeuft = S.modus !== "archiv" && S.zuege.length > 0 && !S.ende;
   if (!laeuft) return true;
+  // Eine gewertete Partie, in der beide schon gezogen haben, gilt beim Abbrechen als verloren.
+  const verliert = wertung().aktiv && S.zuege.length >= 2;
   const antwort = await frage({
     titel: "Laufende Partie beenden?",
-    text: "Die aktuelle Partie geht dabei verloren.",
+    text: verliert
+      ? "Die aktuelle Partie gilt dann als verloren und kostet Elo-Punkte."
+      : "Die aktuelle Partie geht dabei verloren.",
     knoepfe: [
-      { text: "Neue Partie", primaer: true, wert: true },
+      { text: verliert ? "Aufgeben und neue Partie" : "Neue Partie", primaer: true, wert: true },
       { text: "Abbrechen", wert: false },
     ],
   });
-  return antwort === true;
+  if (antwort !== true) return false;
+  if (verliert && !S.ende) {
+    if (S.modus === "online" && S.online.zustand === "verbunden") net.senden({ t: "aufgabe" });
+    S.ende = { typ: "aufgabe", gewinner: anders(S.ich) };
+    registriereErgebnis();
+    if (S.ergebnisElo && S.ergebnisElo.gewertet) toast(`Partie als Niederlage gewertet (${vorzeichen(S.ergebnisElo.delta)} Elo).`);
+  }
+  return true;
 }
 
 async function startAusFormular() {
@@ -252,7 +282,6 @@ async function startAusFormular() {
   } else {
     neuePartie({ modus: "zwei", autoDrehen: F.autoDrehen });
   }
-  $("#brett").scrollIntoView({ block: "nearest", behavior: "smooth" });
 }
 
 /** „Neue Partie“ aus dem Ergebnis heraus: gleiche Einstellungen noch einmal. */
@@ -274,6 +303,7 @@ function neueRunde() {
 }
 
 function springeZuNeuePartie() {
+  zeigeAnsicht("spiel");
   $("#neuKarte").scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
@@ -302,9 +332,12 @@ function ziehe(von, nach, umwandlung, opt = {}) {
   S.animation = opt.animieren === false ? null : animationFuer(z);
   pruefeEnde();
   if (S.autoDrehen && S.modus === "zwei") S.drehung = S.game.turn();
+  // Erst den Zug senden, dann das Ergebnis verbuchen: Die danach gesendete Profil-Nachricht mit der
+  // neuen Elo-Zahl darf beim Gegner nicht vor dem letzten Zug ankommen, sonst rechnet er mit falschen Werten.
   if (S.modus === "online" && opt.senden !== false) {
     net.senden({ t: "zug", von, nach, umw: umwandlung || null });
   }
+  if (S.ende) registriereErgebnis();
   alles();
   if (S.ende) zeigeEndeDialog();
   else if (S.modus === "computer") starteComputer();
@@ -312,7 +345,9 @@ function ziehe(von, nach, umwandlung, opt = {}) {
 }
 
 function kannZurueck() {
-  if (S.modus === "online" || S.zuege.length === 0) return false;
+  if (S.modus === "online" || S.modus === "archiv" || S.zuege.length === 0) return false;
+  if (S.ergebnisElo) return false; // Ergebnis steht schon im Profil
+  if (S.ende && wertung().aktiv) return false;
   if (S.modus === "computer") return S.zuege.length > (S.ich === "b" ? 1 : 0);
   return true;
 }
@@ -337,17 +372,22 @@ function zurueck() {
     S.fens.pop();
   }
   S.ende = null;
+  S.registriert = false;
   S.wahl = null;
   S.ziele = [];
   S.ansicht = null;
   S.animation = null;
+  if (S.modus === "computer" && !S.zurueckGenutzt && S.kontoId) {
+    toast("Du hast einen Zug zurückgenommen – diese Partie wird nicht mehr für Elo gewertet.", 5000);
+  }
+  if (S.modus === "computer") S.zurueckGenutzt = true;
   if (S.autoDrehen && S.modus === "zwei") S.drehung = S.game.turn();
   alles();
   if (S.modus === "computer") starteComputer();
 }
 
 async function aufgeben() {
-  if (S.ende || S.zuege.length === 0) return;
+  if (S.modus === "archiv" || S.ende || S.zuege.length === 0) return;
   if (S.modus === "zwei") {
     const wer = await frage({
       titel: "Wer gibt auf?",
@@ -375,7 +415,7 @@ async function aufgeben() {
 }
 
 async function remisAnbieten() {
-  if (S.ende || S.zuege.length === 0) return;
+  if (S.modus === "archiv" || S.ende || S.zuege.length === 0) return;
   if (S.modus === "zwei") {
     const ja = await frage({
       titel: "Remis vereinbaren?",
@@ -413,8 +453,12 @@ async function pgnKopieren() {
   const g = new Chess();
   for (const z of S.zuege) g.move(z.san);
   const heute = new Date().toISOString().slice(0, 10).replaceAll("-", ".");
-  const name = (farbe) => (S.modus === "zwei" ? NAMEN[farbe] : farbe === S.ich ? "Ich" : S.modus === "computer" ? "Computer" : "Freund");
-  const ergebnis = S.ende ? ergebnisInfo(S.ende).punkte.replace("–", "-") : "*";
+  const name = (farbe) => (S.modus === "zwei" ? NAMEN[farbe] : S.modus === "archiv" ? spielerName(farbe) : farbe === S.ich ? "Ich" : S.modus === "computer" ? "Computer" : "Freund");
+  let ergebnis = S.ende ? ergebnisInfo(S.ende).punkte.replace("–", "-") : "*";
+  if (S.archiv) {
+    const p = S.archiv.eintrag.punkte;
+    ergebnis = p === 0.5 ? "1/2-1/2" : (p === 1) === (S.ich === "w") ? "1-0" : "0-1";
+  }
   g.setHeader("Event", "ChessPoint");
   g.setHeader("Site", "ChessPoint");
   g.setHeader("Date", heute);
@@ -578,15 +622,18 @@ function geschlageneBis(idx) {
 }
 
 function aktiv(farbe) {
-  if (S.ende || !istLive()) return false;
+  if (S.modus === "archiv" || S.ende || !istLive()) return false;
   if (S.modus === "online" && S.online.zustand !== "verbunden") return false;
   return S.game.turn() === farbe;
 }
 
 function spielerName(farbe) {
   if (S.modus === "zwei") return NAMEN[farbe];
-  if (farbe === S.ich) return "Du";
-  return S.modus === "computer" ? `Computer · ${STUFEN[S.stufe]}` : "Dein Freund";
+  if (S.modus === "archiv") return farbe === S.ich ? S.archiv.name : S.archiv.eintrag.gegner;
+  const konto = S.kontoId ? Konten.get(S.kontoId) : null;
+  if (farbe === S.ich) return konto ? `${konto.name} · ${konto.elo}` : "Du";
+  if (S.modus === "computer") return `Computer · ${STUFEN[S.stufe]} · ${COMPUTER_ELO[S.stufe]}`;
+  return S.gegner ? `${S.gegner.name}${S.gegner.konto ? ` · ${S.gegner.elo}` : ""}` : "Dein Freund";
 }
 
 function zeichneLeiste(el, farbe, geschlagen) {
@@ -642,8 +689,15 @@ function zeichneStatus() {
     const info = ergebnisInfo(S.ende);
     klasse = "ende";
     t1 = `${info.titel} · ${info.punkte}`;
-    t2 = info.text;
+    t2 = [info.text, eloText()].filter(Boolean).join(" ");
     aktion = { text: S.modus === "online" ? "Revanche" : "Neue Partie", art: "neu" };
+  } else if (S.modus === "archiv") {
+    const e = S.archiv.eintrag;
+    klasse = "ansicht";
+    t1 = `Partie ansehen: ${S.archiv.name} gegen ${e.gegner}`;
+    const erg = e.punkte === 1 ? "gewonnen" : e.punkte === 0.5 ? "Remis" : "verloren";
+    t2 = `${datumText(e.t)} · ${erg}${e.gewertet ? ` · Elo ${vorzeichen(e.delta)}` : " · nicht gewertet"} · mit ← → blätterst du durch die Züge.`;
+    aktion = { text: "Neue Partie", art: "einstellen" };
   } else if (S.modus === "online" && o.zustand !== "verbunden") {
     if (o.zustand === "verbinde") {
       klasse = "warten";
@@ -690,7 +744,11 @@ function zeichneStatus() {
       t2 = `Der ${farbWort(turn)} König steht im Schach.`;
     } else {
       t1 = wer;
-      t2 = S.modus === "zwei" ? "" : `Du spielst ${NAMEN[S.ich]}.`;
+      const w = wertung();
+      const zusatz = S.modus === "zwei" || (S.modus === "online" && !S.gegner)
+        ? ""
+        : w.aktiv ? " Elo-gewertet." : w.gast ? " Als Gast ohne Elo." : " Nicht gewertet.";
+      t2 = S.modus === "zwei" ? "" : `Du spielst ${NAMEN[S.ich]}.${zusatz}`;
       if (S.zuege.length === 0 && S.modus === "zwei") t2 = "Zu zweit an einem Gerät – Weiß beginnt.";
     }
   }
@@ -738,17 +796,17 @@ function zeichneListe() {
 function zeichneAktionen() {
   const idx = aktuellerIndex();
   const verbunden = S.modus !== "online" || S.online.zustand === "verbunden";
-  const laeuft = !S.ende && S.zuege.length > 0 && verbunden;
+  const laeuft = S.modus !== "archiv" && !S.ende && S.zuege.length > 0 && verbunden;
   $("#btnZurueck").disabled = !kannZurueck();
   $("#btnRemis").disabled = !(laeuft && S.modus !== "computer");
-  $("#btnRemis").hidden = S.modus === "computer";
+  $("#btnRemis").hidden = S.modus === "computer" || S.modus === "archiv";
   $("#btnAufgeben").disabled = !laeuft;
   $("#navAnfang").disabled = idx === 0;
   $("#navZurueck").disabled = idx === 0;
   $("#navVor").disabled = idx === S.zuege.length;
   $("#navEnde").disabled = idx === S.zuege.length;
   $("#btnPgn").hidden = S.zuege.length === 0;
-  $(".aktionen").style.gridTemplateColumns = `repeat(${S.modus === "computer" ? 4 : 5}, minmax(0, 1fr))`;
+  $(".aktionen").style.gridTemplateColumns = `repeat(${S.modus === "computer" || S.modus === "archiv" ? 4 : 5}, minmax(0, 1fr))`;
 }
 
 function zeichneEinladung() {
@@ -946,7 +1004,8 @@ $("#zuege").addEventListener("click", (e) => {
 });
 
 document.addEventListener("keydown", (e) => {
-  if (dlg.open || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (dialogOffen() || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (document.documentElement.dataset.ansicht !== "spiel") return;
   const tag = (e.target.tagName || "").toLowerCase();
   if (tag === "input" || tag === "textarea") return;
   if (e.key === "Escape") {
@@ -989,8 +1048,9 @@ function zeichneFormular() {
   for (const seg of $$(".segment")) {
     for (const b of $$("button", seg)) b.setAttribute("aria-checked", String(F[seg.dataset.name] === b.dataset.wert));
   }
-  $("#autoDrehen").checked = !!F.autoDrehen;
+  for (const sch of $$("[data-schalter]")) sch.checked = !!F[sch.dataset.schalter];
   zeichneEinladung();
+  if (homeBereit) zeichneHome();
 }
 
 $(".tabs").addEventListener("click", (e) => {
@@ -1009,10 +1069,13 @@ for (const seg of $$(".segment")) {
     zeichneFormular();
   });
 }
-$("#autoDrehen").addEventListener("change", (e) => {
-  F.autoDrehen = e.target.checked;
-  speichereF();
-});
+for (const sch of $$("[data-schalter]")) {
+  sch.addEventListener("change", () => {
+    F[sch.dataset.schalter] = sch.checked;
+    speichereF();
+    zeichneFormular();
+  });
+}
 $("#startKnopf").addEventListener("click", startAusFormular);
 
 /* --------------------------------------------------------------- Online */
@@ -1030,6 +1093,12 @@ function linkFuer(id) {
 function beendeOnline() {
   net.schliessen();
   S.online = { zustand: "aus", rolle: null, link: null, fehler: "" };
+  S.gegner = null;
+}
+
+function sendeProfil() {
+  const k = S.kontoId ? Konten.get(S.kontoId) : null;
+  net.senden({ t: "profil", name: k ? k.name : "Gast", elo: k ? k.elo : START_ELO, konto: !!k });
 }
 
 async function erstelleEinladung() {
@@ -1068,6 +1137,7 @@ function beitreten(id) {
 
 function netOffen() {
   S.online.zustand = "verbunden";
+  sendeProfil();
   if (net.rolle === "host") {
     // Gast bekommt seine Farbe und (bei Wiederverbindung) den bisherigen Partieverlauf
     net.senden({ t: "start", gast: anders(S.ich), san: S.zuege.map((z) => z.san) });
@@ -1103,6 +1173,7 @@ function starteRevanche() {
   neuePartie({ modus: "online", ich: hostNeu });
   S.online.zustand = "verbunden";
   net.senden({ t: "start", gast: anders(hostNeu), san: [] });
+  sendeProfil();
   alles();
 }
 
@@ -1125,6 +1196,13 @@ async function netDaten(m) {
       }
       alles();
       if (S.zuege.length === 0) toast(`Verbunden! Du spielst ${NAMEN[S.ich]}.`);
+      break;
+    }
+    case "profil": {
+      const name = String(m.name ?? "").replace(/[\u0000-\u001f\u007f<>]/g, "").trim().slice(0, 20) || "Freund";
+      const elo = Number.isFinite(m.elo) ? Math.min(4000, Math.max(100, Math.round(m.elo))) : START_ELO;
+      S.gegner = { name, elo, konto: m.konto === true };
+      alles();
       break;
     }
     case "zug": {
@@ -1204,6 +1282,117 @@ function einladungAusAdresse() {
   return m ? m[1] : null;
 }
 
+/* ------------------------------------------------ Ansichten & Startseite */
+let homeBereit = false;
+
+function imSpielHash() {
+  return location.hash === "#/spiel" || location.hash.startsWith("#join=");
+}
+
+function wendeAnsichtAn(name) {
+  document.documentElement.dataset.ansicht = name;
+  if (name === "home") {
+    heroStart();
+    zeichneHome();
+  } else {
+    heroStopp();
+    zeichneKopf();
+  }
+  window.scrollTo(0, 0);
+}
+
+/** Wechselt zwischen Startseite und Spiel (der Browser-Zurück-Knopf funktioniert dabei). */
+function zeigeAnsicht(name) {
+  const aktuell = imSpielHash() ? "spiel" : "home";
+  wendeAnsichtAn(name);
+  if (name !== aktuell) location.hash = name === "spiel" ? "#/spiel" : "#/";
+}
+let beigetreten = null; // Kennung der Einladung, der diese Seite gerade beigetreten ist
+
+// Ein Einladungslink kann auch in eine bereits offene ChessPoint-Seite eingefügt werden:
+// dann ändert sich nur der Teil nach dem „#“ und die Seite lädt nicht neu.
+window.addEventListener("hashchange", async () => {
+  const join = einladungAusAdresse();
+  if (!join) beigetreten = null;
+  else if (join !== beigetreten) {
+    if (await bestaetigeLaufende()) {
+      beigetreten = join;
+      F.modus = "online";
+      zeichneFormular();
+      beitreten(join);
+    } else {
+      history.replaceState(null, "", "#/spiel");
+    }
+  }
+  wendeAnsichtAn(imSpielHash() ? "spiel" : "home");
+});
+
+function laufendeInfo() {
+  if (S.modus === "archiv" || S.ende) return null;
+  if (S.modus === "online" && ["verbinde", "warte"].includes(S.online.zustand)) {
+    return "Deine Einladung wartet auf einen Freund.";
+  }
+  if (S.zuege.length === 0) return null;
+  const gegner = S.modus === "computer" ? `Computer (${STUFEN[S.stufe]})`
+    : S.modus === "zwei" ? "Zu zweit am Gerät"
+      : S.gegner ? S.gegner.name : "Freund";
+  return `Laufende Partie: ${gegner} · Zug ${Math.ceil(S.zuege.length / 2)}`;
+}
+
+/** Gespeicherte Partie im Brett ansehen (ohne Wertung, nur Blättern). */
+async function ladeArchiv(eintrag, konto) {
+  if (!(await bestaetigeLaufende())) return;
+  abbrechenComputer();
+  schliesseDialog(null);
+  schliesseUmwandlung(null);
+  beendeOnline();
+  S.modus = "archiv";
+  S.game = new Chess();
+  S.fens = [START_FEN];
+  S.zuege = [];
+  for (const san of eintrag.san) {
+    try {
+      const z = S.game.move(san);
+      S.zuege.push(z);
+      S.fens.push(S.game.fen());
+    } catch (_) { break; }
+  }
+  S.ende = null;
+  S.wahl = null;
+  S.ziele = [];
+  S.animation = null;
+  S.ich = eintrag.farbe;
+  S.drehung = eintrag.farbe;
+  S.ansicht = 0;
+  S.kontoId = null;
+  S.registriert = true;
+  S.ergebnisElo = null;
+  S.archiv = { eintrag, name: konto.name };
+  alles();
+  zeigeAnsicht("spiel");
+}
+
+const homeApi = {
+  einstellungen: () => F,
+  laufend: laufendeInfo,
+  zuStart: () => zeigeAnsicht("home"),
+  sofort: () => {
+    F.modus = "computer";
+    speichereF();
+    zeichneFormular();
+    return startAusFormular();
+  },
+  starte: (modus) => {
+    F.modus = modus;
+    speichereF();
+    zeichneFormular();
+    return startAusFormular();
+  },
+  fortsetzen: () => zeigeAnsicht("spiel"),
+  ansehen: (eintrag, konto) => ladeArchiv(eintrag, konto),
+};
+
+/* ---------------------------------------------------------------- Start */
 function init() {
   for (const farbe of ["w", "b"]) {
     for (const typ of "pnbrqk") new Image().src = `pieces/${farbe}${typ}.svg`;
@@ -1211,12 +1400,22 @@ function init() {
   const join = einladungAusAdresse();
   if (join) F.modus = "online";
   zeichneFormular();
+  // Namen und Elo in Leisten und Status aktualisieren, wenn man sich an- oder abmeldet
+  Konten.bei(() => {
+    zeichneKopf();
+    zeichneLeisten();
+    zeichneStatus();
+  });
   if (join) {
+    beigetreten = join;
     beitreten(join);
   } else {
-    neuePartie({ modus: "computer", ich: "w", stufe: F.stufe });
+    neuePartie({ modus: "computer", ich: "w", stufe: F.stufe, zeigen: false });
     S.wahlFarbe = "w";
   }
+  initHome(homeApi);
+  homeBereit = true;
+  wendeAnsichtAn(imSpielHash() ? "spiel" : "home");
 }
 
 init();

@@ -493,8 +493,9 @@ dialog .ergebnis { font-size: 2rem; font-weight: 800; letter-spacing: 1px; color
 
 /* Handy im Querformat: Kopfzeile und Fuß weglassen, damit das Brett groß bleibt */
 @media (min-width: 760px) and (min-aspect-ratio: 11/10) and (max-height: 560px) {
-  :root { --kopf: 0px; --leiste: 28px; }
-  .kopf, .fuss { display: none; }
+  html[data-ansicht="spiel"] { --kopf: 0px; --leiste: 28px; }
+  html[data-ansicht="spiel"] .kopf { display: none; }
+  .fuss { display: none; }
   .app { padding-top: 6px; --b: min(calc(var(--hoehe) - 2 * var(--leiste) - 24px), calc(100vw - 390px - 100px), 820px); }
 }
 
@@ -511,4 +512,247 @@ dialog .ergebnis { font-size: 2rem; font-weight: 800; letter-spacing: 1px; color
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+
+
+/* =====================  Startseite, Konto, Profil  ===================== */
+html[data-ansicht="home"] #viewSpiel { display: none; }
+html[data-ansicht="spiel"] #viewHome { display: none; }
+
+.kopf-start {
+  display: none;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 10px 6px 2px;
+  border-radius: 8px;
+  color: var(--leise);
+  font-weight: 650;
+}
+html[data-ansicht="spiel"] .kopf-start { display: inline-flex; }
+.kopf-start svg { width: 18px; height: 18px; }
+.kopf-start:hover { color: var(--text); background: var(--karte); text-decoration: none; }
+
+.konto-chip {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 5px 14px 5px 6px;
+  background: var(--karte);
+  border: 1px solid var(--linie);
+  border-radius: 999px;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+  transition: background .15s;
+}
+.konto-chip:hover { background: var(--karte2); }
+.chip-text { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.15; text-align: left; }
+.chip-name { font-weight: 650; font-size: .92rem; max-width: 12ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chip-elo { color: var(--leise); font-size: .76rem; }
+
+.avatar {
+  --hue: 200;
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: hsl(var(--hue) 45% 36%);
+  color: #fff;
+  font-weight: 750;
+  font-size: .95rem;
+  line-height: 1;
+}
+.avatar.gast { background: #2b3641; color: var(--leise); }
+.avatar.gross { width: 56px; height: 56px; font-size: 1.5rem; }
+.avatar.klein { width: 24px; height: 24px; font-size: .78rem; }
+
+/* ----- Startseite ----- */
+.home {
+  display: grid;
+  gap: 18px;
+  padding: 0 var(--luft) 24px;
+  max-width: 760px;
+  margin: 0 auto;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "hero" "modi" "profil";
+}
+.hero { grid-area: hero; display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; align-items: center; padding: 6px 2px 0; }
+.modi { grid-area: modi; display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); }
+.profil { grid-area: profil; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+
+.ueber { color: var(--akzent); font-weight: 650; font-size: .82rem; letter-spacing: .9px; text-transform: uppercase; margin-bottom: 6px; }
+.hero h1 { font-size: clamp(2.1rem, 8vw, 3.5rem); line-height: 1.04; letter-spacing: -.6px; margin: 0 0 12px; font-weight: 800; }
+.hero h1 span { color: var(--akzent); }
+.hero-sub { color: var(--leise); font-size: 1.02rem; max-width: 46ch; }
+.hero-knoepfe { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+.hero-knoepfe .knopf.gross { width: auto; margin-top: 0; padding-inline: 1.7rem; }
+.hero-hinweis { color: var(--leise); font-size: .86rem; margin-top: 10px; min-height: 1.3em; }
+.hero-brett {
+  display: none;
+  width: 100%;
+  max-width: 320px;
+  justify-self: center;
+  aspect-ratio: 1;
+  border-radius: 10px;
+  overflow: hidden;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, .5), 0 0 0 1px rgba(255, 255, 255, .06);
+  container-type: inline-size;
+}
+.hero-feld-gitter { display: grid; grid-template-columns: repeat(8, 1fr); grid-template-rows: repeat(8, 1fr); width: 100%; height: 100%; }
+.hero-feld-gitter .feld.letzter::before { background: rgba(255, 221, 51, .42); }
+
+.modus { display: flex; flex-direction: column; gap: 14px; }
+.modus-kopf { display: flex; gap: 12px; align-items: flex-start; }
+.modus-kopf h2 { font-size: 1.08rem; margin-bottom: 2px; }
+.modus-kopf p { color: var(--leise); font-size: .88rem; line-height: 1.35; }
+.modus-icon {
+  flex: none;
+  width: 46px;
+  height: 46px;
+  border-radius: 12px;
+  background-color: var(--karte2);
+  background-size: 84%;
+  background-position: center;
+  background-repeat: no-repeat;
+  border: 1px solid var(--linie);
+}
+.modus .segment button { font-size: .86rem; padding-inline: 4px; }
+.modus .schalter { min-height: 44px; }
+.modus-start { margin-top: auto; width: 100%; }
+
+@media (min-width: 700px) {
+  .home { max-width: 900px; }
+  .hero { grid-template-columns: minmax(0, 1fr) 240px; }
+  .hero-brett { display: block; }
+  .modi { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (min-width: 1040px) {
+  .home {
+    max-width: 1240px;
+    padding: 8px 24px 32px;
+    gap: 22px 28px;
+    grid-template-columns: minmax(0, 1fr) 380px;
+    grid-template-areas: "hero profil" "modi profil";
+    align-items: start;
+  }
+  .hero { grid-template-columns: minmax(0, 1fr) 320px; padding: 16px 0 0; }
+  .profil { position: sticky; top: 12px; }
+}
+
+/* ----- Profilkarte ----- */
+.profil .karte h2 { font-size: 1.05rem; margin-bottom: 8px; }
+.profil h3 { font-size: .78rem; color: var(--leise); text-transform: uppercase; letter-spacing: .5px; margin: 8px 0; }
+.profil-gast { display: flex; gap: 14px; align-items: flex-start; }
+.profil-gast b { display: block; margin-bottom: 4px; }
+.profil-gast p { color: var(--leise); font-size: .9rem; }
+.profil-knoepfe { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.profil-kopf { display: flex; align-items: center; gap: 12px; }
+.profil-name { flex: 1; min-width: 0; }
+.profil-name h2 { margin: 0; font-size: 1.2rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.titel { color: var(--akzent); font-size: .85rem; font-weight: 650; }
+.ikon.menue { width: 42px; height: 42px; font-size: 1.3rem; line-height: 1; }
+.elo-zeile { display: flex; align-items: baseline; gap: 8px; margin: 14px 0 2px; flex-wrap: wrap; }
+.elo-zahl { font-size: 3.1rem; font-weight: 800; line-height: 1; letter-spacing: -1px; font-variant-numeric: tabular-nums; }
+.elo-label { color: var(--leise); font-weight: 700; letter-spacing: .6px; }
+.vorlaeufig { margin-left: auto; color: var(--leise); font-size: .8rem; }
+.spark { width: 100%; height: 64px; display: block; margin: 8px 0 12px; }
+.spark-linie { fill: none; stroke: var(--akzent); stroke-width: 2.2; stroke-linejoin: round; stroke-linecap: round; }
+.spark-flaeche { fill: rgba(139, 191, 90, .14); }
+.spark-punkt { fill: var(--akzent); }
+.spark-leer { margin: 8px 0 12px; }
+.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 4px 0 14px; }
+.stats > div { display: flex; flex-direction: column-reverse; background: var(--bg2); border: 1px solid var(--linie); border-radius: 10px; padding: 8px 4px; text-align: center; }
+.stats dd { margin: 0; font-weight: 750; font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+.stats dt { color: var(--leise); font-size: .68rem; }
+
+.partien-liste { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.partie {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) auto auto;
+  gap: 10px;
+  align-items: center;
+  padding: 8px 10px;
+  background: var(--bg2);
+  border: 1px solid var(--linie);
+  border-radius: 10px;
+}
+.erg { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; font-weight: 800; font-size: .85rem; }
+.erg.s { background: rgba(139, 191, 90, .25); color: var(--akzent-hell); }
+.erg.r { background: #2d3743; color: var(--leise); }
+.erg.n { background: rgba(239, 133, 135, .2); color: var(--gefahr); }
+.pinfo { min-width: 0; }
+.pinfo b { display: block; font-size: .9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pinfo small { color: var(--leise); font-size: .74rem; }
+.delta { font-weight: 750; font-variant-numeric: tabular-nums; min-width: 2.2em; text-align: right; }
+.delta.plus { color: var(--akzent-hell); }
+.delta.minus { color: var(--gefahr); }
+.delta.keine { color: var(--leise); }
+.partie .textknopf { padding: 4px 0; font-size: .8rem; }
+
+.rangliste { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 4px; counter-reset: platz; }
+.rangliste li { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 8px; counter-increment: platz; }
+.rangliste li::before { content: counter(platz); width: 1.2em; color: var(--leise); font-weight: 700; text-align: center; }
+.rangliste li.ich { background: rgba(139, 191, 90, .14); }
+.rl-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rl-elo { font-weight: 750; font-variant-numeric: tabular-nums; }
+
+/* ----- Konto-Dialog ----- */
+#kontoDialog .tabs { margin: 12px 0 14px; }
+.konto-liste { display: flex; flex-direction: column; gap: 6px; max-height: 220px; overflow: auto; margin-bottom: 12px; }
+.konto-eintrag {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 48px;
+  padding: 8px 10px;
+  background: var(--bg2);
+  border: 1px solid var(--linie);
+  border-radius: 10px;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.konto-eintrag[aria-checked="true"] { border-color: var(--akzent); background: rgba(139, 191, 90, .1); box-shadow: 0 0 0 1px var(--akzent) inset; }
+.ke-name { flex: 1; font-weight: 650; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.ke-elo { color: var(--leise); font-size: .85rem; }
+.eingabe { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; color: var(--leise); font-size: .85rem; font-weight: 600; }
+.eingabe small { font-weight: 500; }
+.eingabe input {
+  background: var(--bg2);
+  border: 1px solid var(--linie);
+  border-radius: 10px;
+  color: var(--text);
+  font: inherit;
+  font-size: 1rem;
+  padding: 10px 12px;
+  min-height: 44px;
+}
+.eingabe input:focus-visible { outline: 2px solid var(--akzent); border-color: var(--akzent); }
+.formfehler {
+  color: var(--gefahr);
+  background: rgba(239, 133, 135, .1);
+  border: 1px solid rgba(239, 133, 135, .4);
+  padding: 8px 12px;
+  border-radius: 10px;
+  margin: 0 0 14px;
+  font-size: .9rem;
+}
+.datei-knopf { display: inline-block; cursor: pointer; padding: 4px 0 12px; }
+dialog .pane .hinweis { margin-bottom: 12px; }
+dialog .zusatz { color: var(--akzent-hell); font-weight: 650; margin: -8px 0 16px; }
+#partienDialog { width: min(94vw, 520px); }
+#partienDialog .partien-liste { max-height: 56vh; overflow: auto; margin-bottom: 16px; padding-right: 2px; }
+#partienDialog h2 { margin-bottom: 12px; }
+
+@media (max-width: 480px) {
+  .chip-elo { display: none; }
+  .chip-name { max-width: 9ch; }
+  html[data-ansicht="spiel"] .logo span { display: none; }
+  .elo-zahl { font-size: 2.7rem; }
 }
