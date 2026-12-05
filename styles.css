@@ -1,0 +1,514 @@
+/* ChessPoint – ruhiges, dunkles Design mit cremefarben/grünem Brett */
+
+:root {
+  color-scheme: dark;
+  --bg: #11151a;
+  --bg2: #0d1115;
+  --karte: #1a2027;
+  --karte2: #222b34;
+  --linie: #2c3743;
+  --text: #e9eef2;
+  --leise: #9aa7b3;
+  --akzent: #8bbf5a;
+  --akzent-hell: #a3d472;
+  --akzent-text: #0f1c08;
+  --gefahr: #ef8587;
+  --warn: #f0b429;
+  --hell: #eeeed2;
+  --dunkel: #769656;
+
+  --hoehe: 100vh;
+  --kopf: 52px;
+  --leiste: 36px;
+  --luft: 12px;
+  --statushoehe: 58px;
+  --radius: 12px;
+}
+@supports (height: 100dvh) {
+  :root { --hoehe: 100dvh; }
+}
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: radial-gradient(1200px 600px at 70% -10%, #1b2530 0%, var(--bg) 55%, var(--bg2) 100%);
+  background-attachment: fixed;
+  color: var(--text);
+  font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+h1, h2, p { margin: 0; }
+a { color: var(--akzent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+[hidden] { display: none !important; }
+:focus-visible { outline: 2px solid var(--akzent); outline-offset: 2px; }
+
+/* ---------- Kopfzeile ---------- */
+.kopf {
+  height: var(--kopf);
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 0 var(--luft);
+  max-width: 1200px;
+  margin: 0 auto;
+}
+.logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--text);
+  font-weight: 750;
+  font-size: 1.28rem;
+  letter-spacing: .2px;
+}
+.logo:hover { text-decoration: none; }
+.logo img { border-radius: 8px; display: block; }
+.kopf-text { color: var(--leise); font-size: .92rem; display: none; }
+.noscript { padding: 12px var(--luft); color: var(--gefahr); }
+
+/* ---------- Grundlayout: Handy = alles untereinander ---------- */
+.app {
+  display: grid;
+  gap: var(--luft);
+  padding: 0 var(--luft) 20px;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "status" "brett" "panel";
+  max-width: 760px;
+  margin: 0 auto;
+  /* Brett + Leisten passen komplett auf den Bildschirm (Breite UND Höhe) */
+  --b: min(100%, calc(var(--hoehe) - var(--kopf) - var(--statushoehe) - 2 * var(--leiste) - 5 * var(--luft)));
+}
+.status { grid-area: status; }
+.brett-spalte {
+  grid-area: brett;
+  justify-self: center;
+  width: var(--b);
+}
+.panel { grid-area: panel; display: flex; flex-direction: column; gap: var(--luft); min-width: 0; }
+
+/* ---------- Status ---------- */
+.status {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: var(--statushoehe);
+  padding: 8px 14px;
+  background: var(--karte);
+  border: 1px solid var(--linie);
+  border-radius: var(--radius);
+}
+.status-punkt {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--akzent);
+  box-shadow: 0 0 0 4px rgba(139, 191, 90, .18);
+}
+.status-text { flex: 1; min-width: 0; }
+.s1 { font-weight: 700; font-size: 1.05rem; line-height: 1.25; }
+.s2 { color: var(--leise); font-size: .88rem; line-height: 1.3; }
+.status.warten .status-punkt { background: var(--warn); box-shadow: 0 0 0 4px rgba(240, 180, 41, .18); animation: puls 1.2s ease-in-out infinite; }
+.status.denkt .status-punkt { background: var(--warn); box-shadow: 0 0 0 4px rgba(240, 180, 41, .18); animation: puls 1s ease-in-out infinite; }
+.status.schach { border-color: rgba(239, 133, 135, .6); background: linear-gradient(0deg, rgba(239, 133, 135, .10), rgba(239, 133, 135, .10)), var(--karte); }
+.status.schach .status-punkt { background: var(--gefahr); box-shadow: 0 0 0 4px rgba(239, 133, 135, .22); }
+.status.ende { border-color: rgba(139, 191, 90, .55); }
+.status.ende .status-punkt { animation: none; }
+.status.fehler .status-punkt { background: var(--gefahr); box-shadow: 0 0 0 4px rgba(239, 133, 135, .22); }
+.status.ansicht .status-punkt { background: #6aa9ff; box-shadow: 0 0 0 4px rgba(106, 169, 255, .2); }
+@keyframes puls { 50% { opacity: .35; } }
+
+/* ---------- Spielerleisten ---------- */
+.leiste {
+  height: var(--leiste);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 2px;
+  min-width: 0;
+}
+.chip {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid #5b6672;
+}
+.chip.w { background: #f4f4f0; }
+.chip.b { background: #20262c; border-color: #6d7884; }
+.name { font-weight: 650; font-size: .95rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.leiste.aktiv .name::after {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-left: 8px;
+  border-radius: 50%;
+  background: var(--akzent);
+  animation: puls 1.4s ease-in-out infinite;
+}
+.geschlagen { display: flex; align-items: center; flex-wrap: wrap; margin-left: auto; min-height: 18px; color: var(--leise); font-size: .8rem; gap: 0; }
+.geschlagen .gruppe-fig { display: inline-flex; margin-right: 4px; }
+.geschlagen .mini { margin-right: -6px; }
+.geschlagen .plus { margin-left: 8px; font-weight: 600; }
+
+.mini {
+  display: inline-block;
+  width: 20px;
+  height: 20px;
+  background-size: contain;
+  background-repeat: no-repeat;
+  background-position: center;
+}
+
+/* ---------- Brett ---------- */
+.brett-huelle { position: relative; width: 100%; }
+.brett {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  grid-template-rows: repeat(8, 1fr);
+  border-radius: 8px;
+  overflow: hidden;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, .45), 0 0 0 1px rgba(255, 255, 255, .06);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  cursor: pointer;
+  container-type: inline-size;
+}
+.brett.gesperrt { cursor: default; }
+.feld { position: relative; }
+.feld.hell { background: var(--hell); color: var(--dunkel); }
+.feld.dunkel { background: var(--dunkel); color: var(--hell); }
+.feld::before { content: ""; position: absolute; inset: 0; pointer-events: none; }
+.feld.letzter::before { background: rgba(255, 221, 51, .36); }
+.feld.gewaehlt::before { background: rgba(255, 207, 10, .58); }
+.feld.schach::before { background: radial-gradient(circle, rgba(255, 0, 0, .95) 0%, rgba(231, 0, 0, .75) 28%, rgba(169, 0, 0, 0) 85%); }
+.feld.drag-ziel::before { box-shadow: inset 0 0 0 .5cqw rgba(255, 255, 255, .85); background: rgba(255, 255, 255, .18); }
+.feld::after { content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 3; }
+.feld.ziel::after { background: radial-gradient(circle, rgba(20, 30, 10, .30) 0 17%, transparent 19%); }
+.feld.ziel.schlag::after { background: radial-gradient(circle, transparent 0 62%, rgba(20, 30, 10, .30) 64% 86%, transparent 88%); }
+
+.koord {
+  position: absolute;
+  z-index: 2;
+  font-size: max(9px, 2.7cqw);
+  font-weight: 700;
+  line-height: 1;
+  pointer-events: none;
+}
+.koord-r { top: 4%; left: 6%; }
+.koord-d { bottom: 4%; right: 6%; }
+
+.figur {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background-size: 94%;
+  background-position: center;
+  background-repeat: no-repeat;
+  pointer-events: none;
+}
+.figur.zieht { opacity: .28; }
+.geist {
+  position: fixed;
+  z-index: 1000;
+  pointer-events: none;
+  background-size: contain;
+  background-position: center;
+  background-repeat: no-repeat;
+  transform: translate(-50%, -58%);
+  filter: drop-shadow(0 8px 8px rgba(0, 0, 0, .45));
+}
+
+/* Figuren (Colin M. L. Burnett, Wikimedia Commons) */
+.f-wp { background-image: url(pieces/wp.svg); }
+.f-wn { background-image: url(pieces/wn.svg); }
+.f-wb { background-image: url(pieces/wb.svg); }
+.f-wr { background-image: url(pieces/wr.svg); }
+.f-wq { background-image: url(pieces/wq.svg); }
+.f-wk { background-image: url(pieces/wk.svg); }
+.f-bp { background-image: url(pieces/bp.svg); }
+.f-bn { background-image: url(pieces/bn.svg); }
+.f-bb { background-image: url(pieces/bb.svg); }
+.f-br { background-image: url(pieces/br.svg); }
+.f-bq { background-image: url(pieces/bq.svg); }
+.f-bk { background-image: url(pieces/bk.svg); }
+
+/* Umwandlung */
+.umwandlung { position: absolute; inset: 0; z-index: 20; border-radius: 8px; overflow: hidden; }
+.umwandlung-hintergrund { position: absolute; inset: 0; background: rgba(8, 12, 8, .55); }
+.umwandlung-streifen {
+  position: absolute;
+  width: 12.5%;
+  display: flex;
+  background: #f4f4ee;
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .5);
+  overflow: hidden;
+}
+.umwandlung-streifen.oben { top: 0; flex-direction: column; }
+.umwandlung-streifen.unten { bottom: 0; flex-direction: column-reverse; }
+.umwandlung-streifen button {
+  appearance: none;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  width: 100%;
+  aspect-ratio: 1;
+  background-color: transparent;
+  background-size: 92%;
+  background-position: center;
+  background-repeat: no-repeat;
+  cursor: pointer;
+  border-radius: 50%;
+}
+.umwandlung-streifen button:hover, .umwandlung-streifen button:focus-visible { background-color: rgba(118, 150, 86, .45); }
+
+/* ---------- Karten, Knöpfe ---------- */
+.karte {
+  background: var(--karte);
+  border: 1px solid var(--linie);
+  border-radius: var(--radius);
+  padding: 14px;
+}
+.karte h2 { font-size: 1rem; font-weight: 700; letter-spacing: .2px; }
+.karte-kopf { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+
+.knopf {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: .55rem .95rem;
+  border: 1px solid var(--linie);
+  border-radius: 10px;
+  background: var(--karte2);
+  color: var(--text);
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+  transition: background .15s, border-color .15s, transform .05s;
+}
+.knopf:hover:not(:disabled) { background: #2a3540; border-color: #3a4856; }
+.knopf:active:not(:disabled) { transform: translateY(1px); }
+.knopf:disabled { opacity: .4; cursor: not-allowed; }
+.knopf svg { width: 20px; height: 20px; flex: none; }
+.knopf.primaer { background: var(--akzent); border-color: var(--akzent); color: var(--akzent-text); }
+.knopf.primaer:hover:not(:disabled) { background: var(--akzent-hell); border-color: var(--akzent-hell); }
+.knopf.gefahr:hover:not(:disabled) { color: var(--gefahr); border-color: rgba(239, 133, 135, .55); }
+.knopf.klein { min-height: 36px; padding: .3rem .75rem; font-size: .9rem; }
+.knopf.gross { width: 100%; min-height: 50px; font-size: 1.05rem; margin-top: 14px; }
+
+.aktionen { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.aktionen .knopf { flex-direction: column; gap: 3px; padding: .4rem .2rem; min-height: 54px; font-size: .76rem; }
+
+.nav { display: flex; gap: 4px; }
+.ikon {
+  appearance: none;
+  width: 36px;
+  height: 32px;
+  border: 1px solid var(--linie);
+  border-radius: 8px;
+  background: var(--karte2);
+  color: var(--text);
+  font-size: .8rem;
+  cursor: pointer;
+}
+.ikon:hover:not(:disabled) { background: #2a3540; }
+.ikon:disabled { opacity: .35; cursor: default; }
+.textknopf {
+  appearance: none;
+  border: 0;
+  background: none;
+  color: var(--leise);
+  font: inherit;
+  font-size: .85rem;
+  padding: 8px 0 0;
+  cursor: pointer;
+  text-align: left;
+}
+.textknopf:hover { color: var(--text); text-decoration: underline; }
+
+/* ---------- Zugliste ---------- */
+.liste-karte { display: flex; flex-direction: column; min-height: 0; }
+.zugliste {
+  max-height: 168px;
+  min-height: 92px;
+  overflow-y: auto;
+  background: var(--bg2);
+  border: 1px solid var(--linie);
+  border-radius: 10px;
+  padding: 6px;
+  scrollbar-width: thin;
+  scrollbar-color: #3a4856 transparent;
+}
+.zugliste .leer { color: var(--leise); font-size: .9rem; padding: 6px 8px; }
+.zugliste ol { list-style: none; margin: 0; padding: 0; }
+.zugliste li { display: grid; grid-template-columns: 2.4em 1fr 1fr; align-items: center; }
+.zugliste .nr { color: var(--leise); font-size: .85rem; padding-left: 6px; font-variant-numeric: tabular-nums; }
+.zugliste .zug {
+  appearance: none;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  padding: 5px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-variant-numeric: tabular-nums;
+}
+.zugliste .zug:hover { background: var(--karte2); }
+.zugliste .zug.aktuell { background: rgba(139, 191, 90, .28); color: #fff; }
+
+/* ---------- Neue Partie ---------- */
+.neu-karte { display: flex; flex-direction: column; }
+.neu-karte h2 { margin-bottom: 10px; }
+.tabs, .segment {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 3px;
+  padding: 3px;
+  background: var(--bg2);
+  border: 1px solid var(--linie);
+  border-radius: 10px;
+}
+.tabs button, .segment button {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--leise);
+  font: inherit;
+  font-weight: 650;
+  font-size: .92rem;
+  min-height: 38px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background .15s, color .15s;
+}
+.tabs button:hover, .segment button:hover { color: var(--text); }
+.tabs button[aria-selected="true"], .segment button[aria-checked="true"] {
+  background: var(--akzent);
+  color: var(--akzent-text);
+}
+.optionen { margin-top: 12px; display: flex; flex-direction: column; gap: 12px; }
+.gruppe { display: flex; flex-direction: column; gap: 6px; }
+.label { color: var(--leise); font-size: .82rem; font-weight: 600; letter-spacing: .3px; text-transform: uppercase; }
+.hinweis { color: var(--leise); font-size: .9rem; }
+.schalter { display: flex; align-items: center; gap: 10px; cursor: pointer; min-height: 40px; }
+.schalter input { width: 20px; height: 20px; accent-color: var(--akzent); }
+
+.einladung { display: flex; flex-direction: column; gap: 6px; }
+.link-zeile { display: flex; gap: 8px; }
+.link-zeile input {
+  flex: 1;
+  min-width: 0;
+  background: var(--bg2);
+  border: 1px solid var(--linie);
+  border-radius: 8px;
+  color: var(--text);
+  font: inherit;
+  font-size: .88rem;
+  padding: 6px 10px;
+}
+
+/* ---------- Dialog ---------- */
+dialog {
+  border: 1px solid var(--linie);
+  background: var(--karte);
+  color: var(--text);
+  border-radius: 16px;
+  padding: 22px;
+  width: min(92vw, 420px);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, .6);
+}
+dialog::backdrop { background: rgba(5, 8, 10, .65); backdrop-filter: blur(2px); }
+dialog h2 { font-size: 1.35rem; margin-bottom: 6px; }
+dialog p { color: var(--leise); margin-bottom: 18px; white-space: pre-line; }
+.dlg-knoepfe { display: flex; flex-wrap: wrap; gap: 8px; }
+.dlg-knoepfe .knopf { flex: 1 1 140px; }
+dialog .ergebnis { font-size: 2rem; font-weight: 800; letter-spacing: 1px; color: var(--akzent); margin-bottom: 2px; }
+
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 20px;
+  transform: translateX(-50%);
+  z-index: 2000;
+  max-width: min(92vw, 460px);
+  padding: 10px 16px;
+  background: #2b3641;
+  border: 1px solid #3d4b5a;
+  border-radius: 10px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .5);
+  font-size: .92rem;
+}
+
+.fuss {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 8px;
+  padding: 8px var(--luft) 24px;
+  color: #6f7c89;
+  font-size: .8rem;
+}
+.fuss a { color: #8794a1; }
+
+/* ---------- Breite Ansicht: Brett und Zugliste nebeneinander ---------- */
+@media (min-width: 760px) and (min-aspect-ratio: 11/10) {
+  :root { --leiste: 38px; }
+  .kopf-text { display: block; }
+  .kopf { max-width: 1240px; padding: 0 24px; }
+  .app {
+    max-width: none;
+    width: fit-content;
+    margin: 0 auto;
+    padding: 4px 24px 8px;
+    gap: 14px 20px;
+    grid-template-columns: auto 390px;
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-areas: "brett status" "brett panel";
+    --b: min(calc(var(--hoehe) - var(--kopf) - 2 * var(--leiste) - 96px), calc(100vw - 390px - 100px), 820px);
+    height: calc(var(--b) + 2 * var(--leiste) + 12px);
+  }
+  .panel { min-height: 0; overflow: auto; padding-right: 2px; scrollbar-width: thin; scrollbar-color: #3a4856 transparent; }
+  .liste-karte { flex: 1 1 auto; min-height: 190px; }
+  .zugliste { flex: 1 1 auto; max-height: none; min-height: 100px; }
+  .fuss { padding-top: 4px; }
+}
+
+/* Handy im Querformat: Kopfzeile und Fuß weglassen, damit das Brett groß bleibt */
+@media (min-width: 760px) and (min-aspect-ratio: 11/10) and (max-height: 560px) {
+  :root { --kopf: 0px; --leiste: 28px; }
+  .kopf, .fuss { display: none; }
+  .app { padding-top: 6px; --b: min(calc(var(--hoehe) - 2 * var(--leiste) - 24px), calc(100vw - 390px - 100px), 820px); }
+}
+
+/* Touch: größere Tippflächen */
+@media (pointer: coarse) {
+  .segment button, .tabs button { min-height: 44px; }
+  .ikon { height: 40px; width: 42px; }
+}
+
+@media (max-width: 380px) {
+  .aktionen .knopf { font-size: .7rem; }
+  .tabs button { font-size: .85rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}

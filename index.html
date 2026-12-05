@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>ChessPoint – Schach spielen, kostenlos und ohne Anmeldung</title>
+  <meta name="description" content="ChessPoint: Spiele sofort Schach – gegen den Computer, zu zweit an einem Gerät oder online mit einem Freund per Einladungslink. Ohne Registrierung.">
+  <meta name="theme-color" content="#11151a">
+  <meta property="og:title" content="ChessPoint – Schach spielen">
+  <meta property="og:description" content="Sofort Schach spielen: gegen den Computer, zu zweit oder per Link mit Freunden. Ohne Konto.">
+  <meta property="og:type" content="website">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="kopf">
+    <a class="logo" href="./" aria-label="ChessPoint – Startseite">
+      <img src="favicon.svg" width="30" height="30" alt="">
+      <span>ChessPoint</span>
+    </a>
+    <p class="kopf-text">Schach – sofort spielen, ohne Anmeldung</p>
+  </header>
+
+  <noscript>
+    <p class="noscript">ChessPoint braucht JavaScript. Bitte aktiviere es in deinem Browser.</p>
+  </noscript>
+
+  <main class="app" id="app">
+    <!-- Status: wer ist am Zug, Schach, Ergebnis -->
+    <section class="status" id="status" aria-live="polite" aria-atomic="true">
+      <span class="status-punkt" aria-hidden="true"></span>
+      <div class="status-text">
+        <div class="s1" id="s1">Lade …</div>
+        <div class="s2" id="s2"></div>
+      </div>
+      <button type="button" class="knopf klein primaer" id="statusKnopf" hidden>Neue Partie</button>
+    </section>
+
+    <!-- Brett mit Spielerleisten -->
+    <section class="brett-spalte" aria-label="Schachbrett">
+      <div class="leiste" id="leisteOben">
+        <span class="chip" data-chip></span>
+        <span class="name" data-name></span>
+        <span class="geschlagen" data-geschlagen></span>
+      </div>
+
+      <div class="brett-huelle" id="brettHuelle">
+        <div class="brett" id="brett" role="grid" aria-label="Schachbrett"></div>
+        <div class="umwandlung" id="umwandlung" hidden>
+          <div class="umwandlung-hintergrund" data-abbruch></div>
+          <div class="umwandlung-streifen" id="umwandlungStreifen" role="menu" aria-label="Umwandlung wählen"></div>
+        </div>
+      </div>
+
+      <div class="leiste" id="leisteUnten">
+        <span class="chip" data-chip></span>
+        <span class="name" data-name></span>
+        <span class="geschlagen" data-geschlagen></span>
+      </div>
+    </section>
+
+    <!-- Bedienung -->
+    <div class="panel">
+      <div class="aktionen" role="toolbar" aria-label="Aktionen">
+        <button type="button" class="knopf" id="btnDrehen" title="Brett drehen (F)">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h10l-3-3M17 17H7l3 3M17 7v0M7 17v0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span>Drehen</span>
+        </button>
+        <button type="button" class="knopf" id="btnZurueck" title="Letzten Zug zurücknehmen">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span>Zurück</span>
+        </button>
+        <button type="button" class="knopf" id="btnRemis" title="Remis vorschlagen">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9h14M5 15h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          <span>Remis</span>
+        </button>
+        <button type="button" class="knopf gefahr" id="btnAufgeben" title="Partie aufgeben">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21V4m0 0h11l-2 4 2 4H6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span>Aufgeben</span>
+        </button>
+        <button type="button" class="knopf" id="btnNeu" title="Neue Partie einstellen">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          <span>Neu</span>
+        </button>
+      </div>
+
+      <section class="karte liste-karte" aria-labelledby="listeTitel">
+        <div class="karte-kopf">
+          <h2 id="listeTitel">Zugliste</h2>
+          <div class="nav" role="group" aria-label="Zugliste durchblättern">
+            <button type="button" class="ikon" id="navAnfang" aria-label="Zum Anfang" title="Zum Anfang (Pos1)">⏮</button>
+            <button type="button" class="ikon" id="navZurueck" aria-label="Ein Zug zurück" title="Ein Zug zurück (←)">◀</button>
+            <button type="button" class="ikon" id="navVor" aria-label="Ein Zug vor" title="Ein Zug vor (→)">▶</button>
+            <button type="button" class="ikon" id="navEnde" aria-label="Zur aktuellen Stellung" title="Zur aktuellen Stellung (Ende)">⏭</button>
+          </div>
+        </div>
+        <div class="zugliste" id="zugliste" tabindex="0" aria-label="Gespielte Züge">
+          <p class="leer" id="listeLeer">Noch keine Züge. Weiß beginnt.</p>
+          <ol id="zuege"></ol>
+        </div>
+        <button type="button" class="textknopf" id="btnPgn">Partie als PGN kopieren</button>
+      </section>
+
+      <section class="karte neu-karte" id="neuKarte" aria-labelledby="neuTitel">
+        <h2 id="neuTitel">Neue Partie</h2>
+
+        <div class="tabs" role="tablist" aria-label="Spielmodus">
+          <button type="button" role="tab" data-modus="computer" aria-selected="true">Computer</button>
+          <button type="button" role="tab" data-modus="zwei" aria-selected="false">Zu zweit</button>
+          <button type="button" role="tab" data-modus="online" aria-selected="false">Mit Freund</button>
+        </div>
+
+        <div class="optionen" data-fuer="computer">
+          <div class="gruppe">
+            <span class="label" id="lblStufe">Schwierigkeit</span>
+            <div class="segment" role="radiogroup" aria-labelledby="lblStufe" data-name="stufe">
+              <button type="button" role="radio" data-wert="leicht">Leicht</button>
+              <button type="button" role="radio" data-wert="mittel">Mittel</button>
+              <button type="button" role="radio" data-wert="schwer">Schwer</button>
+            </div>
+          </div>
+          <div class="gruppe">
+            <span class="label" id="lblFarbe">Du spielst</span>
+            <div class="segment" role="radiogroup" aria-labelledby="lblFarbe" data-name="farbe">
+              <button type="button" role="radio" data-wert="w">Weiß</button>
+              <button type="button" role="radio" data-wert="b">Schwarz</button>
+              <button type="button" role="radio" data-wert="z">Zufall</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="optionen" data-fuer="zwei" hidden>
+          <p class="hinweis">Zwei Spieler ziehen abwechselnd auf diesem Gerät. Weiß beginnt.</p>
+          <label class="schalter">
+            <input type="checkbox" id="autoDrehen">
+            <span>Brett nach jedem Zug drehen</span>
+          </label>
+        </div>
+
+        <div class="optionen" data-fuer="online" hidden>
+          <div class="gruppe">
+            <span class="label" id="lblOnlineFarbe">Du spielst</span>
+            <div class="segment" role="radiogroup" aria-labelledby="lblOnlineFarbe" data-name="onlineFarbe">
+              <button type="button" role="radio" data-wert="w">Weiß</button>
+              <button type="button" role="radio" data-wert="b">Schwarz</button>
+              <button type="button" role="radio" data-wert="z">Zufall</button>
+            </div>
+          </div>
+          <p class="hinweis" id="onlineHinweis">Erstelle einen Link und schicke ihn deinem Freund. Kein Konto nötig – die Seite muss bei dir geöffnet bleiben, bis er beitritt.</p>
+          <div class="einladung" id="einladung" hidden>
+            <label class="label" for="einladungLink">Einladungslink</label>
+            <div class="link-zeile">
+              <input type="text" id="einladungLink" readonly spellcheck="false" autocomplete="off">
+              <button type="button" class="knopf klein primaer" id="btnKopieren">Kopieren</button>
+            </div>
+            <button type="button" class="knopf klein" id="btnTeilen" hidden>Teilen …</button>
+          </div>
+        </div>
+
+        <button type="button" class="knopf gross primaer" id="startKnopf">Partie starten</button>
+      </section>
+    </div>
+  </main>
+
+  <footer class="fuss">
+    <span>ChessPoint</span>
+    <span aria-hidden="true">·</span>
+    <span>Regeln: <a href="https://github.com/jhlywa/chess.js" rel="noopener">chess.js</a></span>
+    <span aria-hidden="true">·</span>
+    <span>Figuren: Colin M. L. Burnett (BSD/GPL)</span>
+    <span aria-hidden="true">·</span>
+    <span>Online: <a href="https://peerjs.com" rel="noopener">PeerJS</a></span>
+    <span aria-hidden="true">·</span>
+    <a href="https://github.com/Elias296/chesspoint" rel="noopener">Quellcode</a>
+  </footer>
+
+  <dialog id="dialog" aria-labelledby="dlgTitel">
+    <form method="dialog" id="dlgForm">
+      <div class="ergebnis" id="dlgErgebnis" hidden></div>
+      <h2 id="dlgTitel"></h2>
+      <p id="dlgText"></p>
+      <div class="dlg-knoepfe" id="dlgKnoepfe"></div>
+    </form>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="vendor/peerjs.min.js"></script>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
